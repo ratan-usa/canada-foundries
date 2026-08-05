@@ -1,0 +1,215 @@
+'use client';
+
+import React, { useEffect, useState, useCallback } from 'react';
+import { 
+  Plus, Search, Filter, Edit, Trash2, 
+  ChevronLeft, ChevronRight, Package 
+} from 'lucide-react';
+import Link from 'next/link';
+import { ApiDocument, getProducts, Product } from '@/lib/api';
+import Image from 'next/image';
+
+// Import from your new API file 
+
+// Helper to display images
+const getThumbnail = (docs: ApiDocument[]) => {
+  const primary = docs?.find(d => d.isPrimary && d.type === 'IMAGE');
+  return primary?.thumbnailUrl || primary?.url || '/placeholder.png'; // Add a real placeholder image in public folder
+};
+
+export default function AdminProductList() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  
+  // Pagination State
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalElements, setTotalElements] = useState(0);
+  const PAGE_SIZE = 10;
+
+  // === FETCH DATA ===
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      // Call the separated API function
+      const data = await getProducts(page, PAGE_SIZE);
+      
+      setProducts(data.content);
+      setTotalPages(data.totalPages);
+      setTotalElements(data.totalElements);
+    } catch (err) {
+      console.error("Critical Error loading products", err);
+    } finally {
+      setLoading(false);
+    }
+  }, [page]);
+
+  // Initial Load & Page Change
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // === HANDLERS ===
+  const handlePageChange = (newPage: number) => {
+    if (newPage >= 0 && newPage < totalPages) {
+      setPage(newPage);
+    }
+  };
+
+  return (
+    <div className="p-6 bg-[#ffffff] min-h-screen">
+      
+      {/* HEADER */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+        <div>
+          <h1 className="text-2xl font-bold text-[#D80621]">Products</h1>
+          <p className="text-sm text-[#D80621]">Manage your inventory and catalog.</p>
+        </div>
+        <Link 
+          href="/private/member/products/new"
+          className="inline-flex items-center gap-2 bg-[#D80621] hover:bg-[#D80621] text-white px-4 py-2 rounded-lg font-medium transition-colors"
+        >
+          <Plus className="w-4 h-4" />
+          Add Product
+        </Link>
+      </div>
+
+      {/* FILTERS */}
+      <div className="bg-white p-4 rounded-xl shadow-sm border border-[#cccccc] mb-6 flex flex-col sm:flex-row gap-4 justify-between items-center">
+        <div className="relative w-full sm:w-96">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#D80621]" />
+          <input 
+            type="text" 
+            placeholder="Search products..." 
+            className="w-full pl-10 pr-4 py-2 border border-[#cccccc] rounded-lg outline-none focus:ring-2 focus:ring-[#D80621]"
+          />
+        </div>
+        <button className="flex items-center gap-2 px-4 py-2 text-[#D80621] border border-[#cccccc] rounded-lg hover:bg-[#ffffff]">
+          <Filter className="w-4 h-4" />
+          Filters
+        </button>
+      </div>
+
+      {/* TABLE */}
+      <div className="bg-white border border-[#cccccc] rounded-xl shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-[#ffffff] text-xs font-semibold text-[#D80621] uppercase tracking-wider border-b border-[#cccccc]">
+                <th className="px-6 py-4">Product</th>
+                <th className="px-6 py-4">Category</th>
+                <th className="px-6 py-4">Stock</th>
+                <th className="px-6 py-4">Price</th>
+                <th className="px-6 py-4">Status</th>
+                <th className="px-6 py-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {loading ? (
+                // SKELETON LOADERS
+                [...Array(5)].map((_, i) => (
+                  <tr key={i} className="animate-pulse">
+                    <td className="px-6 py-4"><div className="h-10 w-32 bg-[#ffffff] rounded"></div></td>
+                    <td className="px-6 py-4"><div className="h-4 w-20 bg-[#ffffff] rounded"></div></td>
+                    <td className="px-6 py-4"><div className="h-4 w-12 bg-[#ffffff] rounded"></div></td>
+                    <td className="px-6 py-4"><div className="h-4 w-16 bg-[#ffffff] rounded"></div></td>
+                    <td className="px-6 py-4"><div className="h-6 w-16 bg-[#ffffff] rounded-full"></div></td>
+                    <td className="px-6 py-4"></td>
+                  </tr>
+                ))
+              ) : products.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-12 text-center text-[#D80621]">
+                    <Package className="w-12 h-12 mx-auto text-[#D80621] mb-2" />
+                    No products found.
+                  </td>
+                </tr>
+              ) : (
+                products.map((product) => (
+                  <tr key={product.id} className="hover:bg-[#ffffff] transition-colors group">
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-12 h-12 shrink-0 bg-[#ffffff] rounded-lg overflow-hidden border border-[#cccccc]">
+                           {/* eslint-disable-next-line @next/next/no-img-element */}
+                           <Image 
+                             width={1200}
+                             height={600}
+                             src={getThumbnail(product.documents)} 
+                             alt={product.productName} 
+                             className="w-full h-full object-cover"
+                             onError={(e) => { e.currentTarget.src = '/placeholder.png' }}
+                           />
+                        </div>
+                        <div>
+                          <p className="font-medium text-[#D80621] line-clamp-1">{product.productName}</p>
+                          <p className="text-xs text-[#D80621]">ID: {product.id}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-sm text-[#D80621]">
+                      <span className="bg-[#ffffff] px-2 py-1 rounded text-xs font-medium uppercase">
+                        {product.categorySlug || 'N/A'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="text-sm">
+                        <span className={`font-medium ${product.inStock ? 'text-[#D80621]' : 'text-[#D80621]'}`}>
+                          {product.stockQuantity}
+                        </span>
+                        <span className="text-[#D80621] text-xs ml-1">units</span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-sm font-medium text-[#D80621]">
+                      ${product.unitPrice?.toFixed(2) || '0.00'}
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className={` inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${product.status === 'PUBLISHED' ? 'bg-green-50 text-green-700 border-green-200' : ''} ${product.status === 'DRAFT' ? 'bg-[#ffffff] text-[#D80621] border-[#cccccc]' : ''} ${product.status === 'ARCHIVED' ? 'bg-amber-50 text-amber-700 border-amber-200' : ''} `}>
+                        {product.status || 'DRAFT'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button className="p-2 text-[#D80621] hover:text-[#D80621] hover:bg-[#D80621] rounded-lg">
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button className="p-2 text-[#D80621] hover:text-[#D80621] hover:bg-[#D80621] rounded-lg">
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* PAGINATION FOOTER */}
+        <div className="bg-white border-t border-[#cccccc] px-6 py-4 flex items-center justify-between">
+          <span className="text-sm text-[#D80621]">
+            Showing <span className="font-medium">{page * PAGE_SIZE + 1}</span> to <span className="font-medium">{Math.min((page + 1) * PAGE_SIZE, totalElements)}</span> of <span className="font-medium">{totalElements}</span> results
+          </span>
+          <div className="flex items-center gap-2">
+            <button 
+              onClick={() => handlePageChange(page - 1)}
+              disabled={page === 0}
+              className="p-2 border border-[#cccccc] rounded-lg hover:bg-[#ffffff] disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <span className="text-sm font-medium text-[#D80621] px-2">
+              Page {page + 1} of {totalPages || 1}
+            </span>
+            <button 
+              onClick={() => handlePageChange(page + 1)}
+              disabled={page >= totalPages - 1}
+              className="p-2 border border-[#cccccc] rounded-lg hover:bg-[#ffffff] disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
